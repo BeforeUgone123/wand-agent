@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -196,4 +198,70 @@ func TestForkUnsupported(t *testing.T) {
 	readUntil(t, conn, func(messageType int, msg []byte) bool {
 		return messageType == websocket.TextMessage && strings.Contains(string(msg), "unsupported")
 	})
+}
+
+func TestResolveTokenPrecedence(t *testing.T) {
+	got, generated, err := resolveToken("from-flag", "from-env")
+	if err != nil {
+		t.Fatalf("resolveToken: %v", err)
+	}
+	if got != "from-flag" || generated {
+		t.Fatalf("flag must win: got %q generated=%v", got, generated)
+	}
+
+	got, generated, err = resolveToken("", "from-env")
+	if err != nil {
+		t.Fatalf("resolveToken: %v", err)
+	}
+	if got != "from-env" || generated {
+		t.Fatalf("env must be used when the flag is empty: got %q generated=%v", got, generated)
+	}
+
+	got, generated, err = resolveToken("", "")
+	if err != nil {
+		t.Fatalf("resolveToken: %v", err)
+	}
+	if !generated {
+		t.Fatal("an empty flag and env must produce a generated token")
+	}
+	if len(got) != 32 {
+		t.Fatalf("generated token must be 128 bits of hex, got %q", got)
+	}
+}
+
+func TestResolveLoginShell(t *testing.T) {
+	if got, err := resolveLoginShell(""); err != nil || got != loginShell {
+		t.Fatalf("empty --shell must keep the default: got %q err=%v", got, err)
+	}
+
+	dir := t.TempDir()
+
+	missing := filepath.Join(dir, "nope")
+	if _, err := resolveLoginShell(missing); err == nil {
+		t.Fatal("a missing shell must be rejected")
+	}
+
+	if _, err := resolveLoginShell(dir); err == nil {
+		t.Fatal("a directory must be rejected")
+	}
+
+	notExec := filepath.Join(dir, "plain")
+	if err := os.WriteFile(notExec, []byte("#!/bin/sh\n"), 0o644); err != nil {
+		t.Fatalf("write: %v", err)
+	}
+	if _, err := resolveLoginShell(notExec); err == nil {
+		t.Fatal("a non-executable file must be rejected")
+	}
+
+	exec := filepath.Join(dir, "shell")
+	if err := os.WriteFile(exec, []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatalf("write: %v", err)
+	}
+	got, err := resolveLoginShell(exec)
+	if err != nil {
+		t.Fatalf("resolveLoginShell: %v", err)
+	}
+	if got != exec {
+		t.Fatalf("expected %q, got %q", exec, got)
+	}
 }

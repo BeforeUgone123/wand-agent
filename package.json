@@ -1,0 +1,46 @@
+{
+  "name": "wand-agent",
+  "version": "0.3.0",
+  "description": "WebSocket PTY agent for the Emberline HarmonyOS terminal — installs a Go toolchain on demand, builds from source, and manages the systemd service.",
+  "keywords": [
+    "websocket",
+    "pty",
+    "terminal",
+    "harmonyos",
+    "emberline",
+    "wand"
+  ],
+  "homepage": "https://github.com/beforeugone520/wand-agent#readme",
+  "bugs": {
+    "url": "https://github.com/beforeugone520/wand-agent/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/beforeugone520/wand-agent.git"
+  },
+  "license": "SEE LICENSE IN README.md",
+  "bin": {
+    "wand-agent": "bin/wand-agent.js"
+  },
+  "files": [
+    "bin/",
+    "npm/",
+    "*.go",
+    "go.mod",
+    "go.sum",
+    "README.md"
+  ],
+  "scripts": {
+    "postinstall": "node npm/install.js",
+    "setup": "node bin/wand-agent.js setup",
+    "doctor": "node bin/wand-agent.js doctor",
+    "test": "node bin/wand-agent.js selftest"
+  },
+  "engines": {
+    "node": ">=16.0.0"
+  },
+  "os": [
+    "linux",
+    "darwin"
+  ]
+}

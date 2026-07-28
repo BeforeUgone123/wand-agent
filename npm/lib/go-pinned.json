@@ -1,0 +1,30 @@
+{
+  "comment": "Pinned Go release used when no acceptable toolchain is installed. Checksums come from https://go.dev/dl/?mode=json and let the default path verify a download without needing the online manifest.",
+  "version": "1.26.5",
+  "archives": {
+    "linux-amd64": {
+      "filename": "go1.26.5.linux-amd64.tar.gz",
+      "sha256": "5c2c3b16caefa1d968a94c1daca04a7ca301a496d9b086e17ad77bb81393f053"
+    },
+    "linux-arm64": {
+      "filename": "go1.26.5.linux-arm64.tar.gz",
+      "sha256": "fe4789e92b1f33358680864bbe8704289e7bb5fc207d80623c308935bd696d49"
+    },
+    "linux-386": {
+      "filename": "go1.26.5.linux-386.tar.gz",
+      "sha256": "88c162b204e6eefcc32499453b492e80209f4a4c78c33092636901c540fb0d05"
+    },
+    "linux-armv6l": {
+      "filename": "go1.26.5.linux-armv6l.tar.gz",
+      "sha256": "6dae9edab81c13bccf962dec15f1fd2ec26c14a6821b4d2c92dab4130c289d7a"
+    },
+    "darwin-amd64": {
+      "filename": "go1.26.5.darwin-amd64.tar.gz",
+      "sha256": "6231d8d3b8f5552ec6cbf6d685bdd5482e1e703214b120e89b3bf0d7bf1ef725"
+    },
+    "darwin-arm64": {
+      "filename": "go1.26.5.darwin-arm64.tar.gz",
+      "sha256": "efb87ff28af9a188d0536ef5d42e63dd52ba8263cd7344a993cc48dd11dedb6a"
+    }
+  }
+}

@@ -1,2 +1,5 @@
 wand-agent
 *.bak
+build/
+node_modules/
+*.tgz
