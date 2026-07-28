@@ -70,7 +70,8 @@ func TestBearerAuthShellRoundTrip(t *testing.T) {
 	})
 
 	// Binary frames reach the shell.
-	if err := conn.WriteMessage(websocket.BinaryMessage, []byte("echo wand-smoke-$((21+21))\n")); err != nil {
+	// Keep the probe portable across bash, fish, zsh, and other login shells.
+	if err := conn.WriteMessage(websocket.BinaryMessage, []byte("echo wand-smoke-42\n")); err != nil {
 		t.Fatalf("write input: %v", err)
 	}
 	readUntil(t, conn, func(messageType int, msg []byte) bool {

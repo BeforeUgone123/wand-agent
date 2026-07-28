@@ -24,6 +24,9 @@
 >   answered with `pong`.
 > - `fork` is removed (it created orphan sessions); open one WebSocket per
 >   terminal instead.
+> - `upload-relay` copies a file staged in the HarmonyOS/VM shared folder to a
+>   tailnet host over non-interactive `scp`. Sources are restricted to
+>   `/mnt/linux_share/` and 64 MiB; targets and directories are validated.
 >
 > **2026-07-28** — npm/pnpm packaging: installing the package detects or
 > downloads a Go toolchain, builds the agent, and can register the systemd
@@ -229,8 +232,14 @@ WebSocket 端点: `/ws?cols=80&rows=24&cwd=/path&shell=/bin/bash`
 | `{"type":"ping","ts":123}` | bidirectional | Heartbeat |
 | `{"type":"exit","message":"shell exited"}` | server→client | Shell exited |
 | `{"type":"error","error":"..."}` | server→client | Error notification |
+| `{"type":"upload-relay","relayId":1,"src":"/mnt/linux_share/…/x.png","target":"user@host","dir":"/tmp/emberline-paste"}` | client→server | Copy a shared-folder file to a tailnet host with `scp` |
+| `{"type":"upload-relay-result","relayId":1,"ok":true,"path":"/tmp/emberline-paste/x.png"}` | server→client | Relay result; failures set `ok:false` and include `error` |
 
 `fork` 已移除：它会产生孤儿会话。每个终端开一条独立 WebSocket。
+
+`upload-relay` 要求 VM 已能对目标主机执行免交互 SSH（例如 Tailscale SSH
+ACL 允许，或已配置公钥）。`BatchMode` 会让需要交互认证的请求直接失败，
+不会阻塞终端会话。
 
 ## 构建与测试
 

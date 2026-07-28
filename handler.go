@@ -226,11 +226,15 @@ func writePTY(session *Session, msg []byte) {
 }
 
 type ctrlMsg struct {
-	Type string `json:"type"`
-	Cols int    `json:"cols,omitempty"`
-	Rows int    `json:"rows,omitempty"`
-	CWD  string `json:"cwd,omitempty"`
-	Ts   int64  `json:"ts,omitempty"`
+	Type    string `json:"type"`
+	Cols    int    `json:"cols,omitempty"`
+	Rows    int    `json:"rows,omitempty"`
+	CWD     string `json:"cwd,omitempty"`
+	Ts      int64  `json:"ts,omitempty"`
+	RelayID int64  `json:"relayId,omitempty"`
+	Src     string `json:"src,omitempty"`
+	Target  string `json:"target,omitempty"`
+	Dir     string `json:"dir,omitempty"`
 }
 
 func handleCtrl(session *Session, writer *wsWriter, msg []byte) {
@@ -266,6 +270,9 @@ func handleCtrl(session *Session, writer *wsWriter, msg []byte) {
 			}
 		}
 		writer.writeJSON(map[string]interface{}{"type": "shells", "list": shells})
+	case "upload-relay":
+		// Keep a potentially slow scp operation out of the terminal input loop.
+		go runUploadRelay(writer, ctrl.RelayID, ctrl.Src, ctrl.Target, ctrl.Dir)
 	case "cwd":
 		writer.writeJSON(map[string]string{"type": "cwd", "dir": session.currentCwd()})
 	case "fork":

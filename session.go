@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -68,7 +69,15 @@ func (sm *SessionManager) Create(cwd string, cols, rows int, shell ...string) (*
 	} else if home, err := os.UserHomeDir(); err == nil {
 		cmd.Dir = home
 	}
-	env := os.Environ()
+	// A terminal server should not leak a supervisor's color-disabling setting
+	// into every interactive PTY it creates.
+	env := make([]string, 0, len(os.Environ())+8)
+	for _, kv := range os.Environ() {
+		if strings.HasPrefix(kv, "NO_COLOR=") {
+			continue
+		}
+		env = append(env, kv)
+	}
 	if os.Getenv("LANG") == "" {
 		env = append(env, "LANG=C.UTF-8")
 	}
