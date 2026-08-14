@@ -15,6 +15,14 @@ import (
 
 func newTestServer(t *testing.T, maxSessions int) (*httptest.Server, string) {
 	t.Helper()
+	server, _, wsURL := newTestServerWithGrace(t, maxSessions, 5*time.Second)
+	return server, wsURL
+}
+
+// newTestServerWithGrace additionally exposes the SessionManager so reattach
+// tests can observe grace-period expiry directly.
+func newTestServerWithGrace(t *testing.T, maxSessions int, grace time.Duration) (*httptest.Server, *SessionManager, string) {
+	t.Helper()
 	auth := newAuthConfig("secret", true, "")
 	sm := NewSessionManager(maxSessions)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -22,10 +30,10 @@ func newTestServer(t *testing.T, maxSessions int) (*httptest.Server, string) {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
 		}
-		handleWS(sm, auth, w, r)
+		handleWS(sm, auth, grace, w, r)
 	}))
 	t.Cleanup(server.Close)
-	return server, "ws" + strings.TrimPrefix(server.URL, "http") + "?cols=80&rows=24"
+	return server, sm, "ws" + strings.TrimPrefix(server.URL, "http") + "?cols=80&rows=24"
 }
 
 func readUntil(t *testing.T, conn *websocket.Conn, want func(messageType int, msg []byte) bool) {
@@ -159,7 +167,7 @@ func TestOriginStrictAllowlist(t *testing.T) {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
 		}
-		handleWS(sm, auth, w, r)
+		handleWS(sm, auth, 5*time.Second, w, r)
 	}))
 	defer server.Close()
 	wsURL := "ws" + strings.TrimPrefix(server.URL, "http") + "?cols=80&rows=24"

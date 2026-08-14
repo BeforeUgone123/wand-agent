@@ -28,6 +28,14 @@
 >   tailnet host over non-interactive `scp`. Sources are restricted to
 >   `/mnt/linux_share/` and 64 MiB; targets and directories are validated.
 >
+> **2026-08-14** — durable sessions: a dropped WebSocket no longer kills the
+> PTY. The session stays alive for a grace period (default 120 s, tune with
+> `--session-grace-seconds`, `0` restores legacy immediate cleanup) while its
+> output accumulates in a bounded replay buffer (512 KiB, oldest dropped). A
+> new connection carrying `attach=1&sessionId=<id>` rebinds to the same shell
+> and replays the missed output; only an expired grace timer SIGHUPs the
+> process group. Fresh sessions announce `sessionId` in a `ready` frame.
+>
 > **2026-07-28** — npm/pnpm packaging: installing the package detects or
 > downloads a Go toolchain, builds the agent, and can register the systemd
 > service for you. `--shell` pins the session shell, and `WAND_AGENT_TOKEN`
@@ -177,6 +185,7 @@ alias wa-log='sudo zinit log wand-agent'
 | `--token` | 空 | 认证 token；为空时读 `$WAND_AGENT_TOKEN`，再为空则随机生成并打印 |
 | `--shell` | 空 | 新会话的登录 shell；为空时用 `$SHELL`，再为空用 `/bin/bash` |
 | `--max-sessions` | `16` | 最大并发 PTY 会话数 |
+| `--session-grace-seconds` | `120` | WebSocket 断开后会话保留等待重挂靠的宽限秒数；`0` 恢复旧的立即清理行为 |
 | `--allow-query-token` | `true` | 是否接受 `?token=` 查询参数鉴权（Bearer 始终接受） |
 | `--allow-origins` | 空 | 逗号分隔的 Origin 白名单；为空则不限制 Origin（token 是鉴权闸门） |
 
@@ -216,6 +225,12 @@ wand-agent service <action>   install / uninstall / status / start / stop /
 WebSocket 端点: `/ws?cols=80&rows=24&cwd=/path&shell=/bin/bash`
 （鉴权用 `Authorization: Bearer <token>`；`?token=` 为兼容旧客户端保留）
 
+会话重挂靠:断线后客户端可用 `/ws?attach=1&sessionId=<id>` 重连;会话仍在
+宽限期内则重绑到同一个 PTY 并补发断线期间累积的输出(512 KiB 环形缓冲),
+随后收到 `{"type":"attached","sessionId":"<id>"}`;会话已过期则自动退化为
+新建会话(收到 `ready` 帧,`sessionId` 为全新值)。新会话首帧为
+`{"type":"ready","sessionId":"<id>","cwd":"...","capabilities":["attach"]}`。
+
 - **Binary frames** (client→server): 终端输入（键盘数据）
 - **Binary frames** (server→client): PTY 输出（ANSI/VT 序列）
 - **Text frames** (client→server): JSON 控制消息
@@ -230,6 +245,8 @@ WebSocket 端点: `/ws?cols=80&rows=24&cwd=/path&shell=/bin/bash`
 | `{"type":"shells"}` | client→server | Query `/etc/shells` |
 | `{"type":"shells","list":[...]}` | server→client | Available shells |
 | `{"type":"ping","ts":123}` | bidirectional | Heartbeat |
+| `{"type":"ready","sessionId":"<id>","cwd":"/path","capabilities":["attach"]}` | server→client | New session announced (first frame) |
+| `{"type":"attached","sessionId":"<id>","capabilities":["attach"]}` | server→client | Reattach to a grace-period session; replayed output precedes this frame |
 | `{"type":"exit","message":"shell exited"}` | server→client | Shell exited |
 | `{"type":"error","error":"..."}` | server→client | Error notification |
 | `{"type":"upload-relay","relayId":1,"src":"/mnt/linux_share/…/x.png","target":"user@host","dir":"/tmp/emberline-paste"}` | client→server | Copy a shared-folder file to a tailnet host with `scp` |

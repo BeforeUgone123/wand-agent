@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"time"
 )
 
 // resolveToken picks the auth token from --token, then WAND_AGENT_TOKEN, then a
@@ -56,6 +57,8 @@ func main() {
 	shell := flag.String("shell", "",
 		"login shell for new sessions (default: $SHELL, then /bin/bash); pin this when running under systemd")
 	maxSessions := flag.Int("max-sessions", 16, "maximum concurrent PTY sessions")
+	sessionGrace := flag.Int("session-grace-seconds", 120,
+		"seconds a detached PTY session stays alive for attach-based rebind after its WebSocket drops (0 restores legacy immediate cleanup)")
 	allowQueryToken := flag.Bool("allow-query-token", true,
 		"also accept ?token= query auth for legacy clients (Authorization: Bearer is always accepted)")
 	allowOrigins := flag.String("allow-origins", "",
@@ -85,6 +88,7 @@ func main() {
 
 	auth := newAuthConfig(authToken, *allowQueryToken, *allowOrigins)
 	sm := NewSessionManager(*maxSessions)
+	grace := time.Duration(*sessionGrace) * time.Second
 
 	log.Printf("login shell: %s", loginShell)
 	if data, err := os.ReadFile("/etc/shells"); err == nil {
@@ -101,9 +105,10 @@ func main() {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
 		}
-		handleWS(sm, auth, w, r)
+		handleWS(sm, auth, grace, w, r)
 	})
 
-	log.Printf("wand-agent listening on %s (max sessions: %d)", listenAddr, *maxSessions)
+	log.Printf("wand-agent listening on %s (max sessions: %d, session grace: %ds)",
+		listenAddr, *maxSessions, *sessionGrace)
 	log.Fatal(http.ListenAndServe(listenAddr, nil))
 }

@@ -58,7 +58,17 @@ func (w *wsWriter) writePing() error {
 	return w.conn.WriteControl(websocket.PingMessage, nil, time.Now().Add(writeWait))
 }
 
-func handleWS(sm *SessionManager, auth *authConfig, w http.ResponseWriter, r *http.Request) {
+// close drops the underlying connection so a zombie handler unblocks. It is
+// safe to call concurrently with reads/writes and more than once.
+func (w *wsWriter) close() {
+	w.conn.Close()
+}
+
+// sessionCapabilities advertises optional wire behavior in the ready/attached
+// frames: clients may rebind to a detached session within its grace period.
+var sessionCapabilities = []string{"attach"}
+
+func handleWS(sm *SessionManager, auth *authConfig, grace time.Duration, w http.ResponseWriter, r *http.Request) {
 	cols, rows := 80, 24
 	cwd := ""
 	if err := r.ParseForm(); err == nil {
@@ -78,6 +88,12 @@ func handleWS(sm *SessionManager, auth *authConfig, w http.ResponseWriter, r *ht
 	if shell == "" {
 		shell = loginShell
 	}
+	// Durable-session reattach: a client that still remembers its session id
+	// asks to rebind to the detached PTY instead of spawning a fresh shell.
+	attachID := ""
+	if a := r.Form.Get("attach"); a == "1" || a == "true" {
+		attachID = r.Form.Get("sessionId")
+	}
 
 	upgrader := websocket.Upgrader{
 		ReadBufferSize:  4096,
@@ -93,14 +109,48 @@ func handleWS(sm *SessionManager, auth *authConfig, w http.ResponseWriter, r *ht
 
 	writer := &wsWriter{conn: conn}
 
-	session, err := sm.Create(cwd, cols, rows, shell)
-	if err != nil {
-		log.Printf("create session: %v", err)
-		writer.writeJSON(map[string]string{"type": "error", "error": err.Error()})
-		return
+	var session *Session
+	reattached := false
+	if attachID != "" {
+		if candidate := sm.Get(attachID); candidate != nil && candidate.Attach(writer) {
+			session = candidate
+			reattached = true
+		}
 	}
-	defer cleanupSession(sm, session)
+	if session == nil {
+		session, err = sm.Create(cwd, cols, rows, shell)
+		if err != nil {
+			log.Printf("create session: %v", err)
+			writer.writeJSON(map[string]string{"type": "error", "error": err.Error()})
+			return
+		}
+		if !session.Attach(writer) {
+			// The shell died in the instant between create and attach; the
+			// pump already reaped it, so there is nothing to serve.
+			writer.writeJSON(map[string]string{
+				"type": "error", "code": "start-failed",
+				"error": "session exited before the client attached",
+			})
+			return
+		}
+	}
+	// WebSocket teardown no longer kills the PTY: the session survives in a
+	// grace period so a reconnect with attach=<id> can rebind. Only the grace
+	// timer expiring reaps the process group.
+	defer session.Detach(writer, sm, grace)
 
+	if reattached {
+		writer.writeJSON(map[string]interface{}{
+			"type": "attached", "sessionId": session.ID,
+			"capabilities": sessionCapabilities,
+		})
+	} else {
+		writer.writeJSON(map[string]interface{}{
+			"type": "ready", "sessionId": session.ID,
+			"cwd":          session.currentCwd(),
+			"capabilities": sessionCapabilities,
+		})
+	}
 	writer.writeJSON(map[string]string{"type": "cwd", "dir": session.currentCwd()})
 
 	done := make(chan struct{})
@@ -116,7 +166,6 @@ func handleWS(sm *SessionManager, auth *authConfig, w http.ResponseWriter, r *ht
 
 	go heartbeat(writer, done, closeDone)
 	go pollCwd(session, writer, done)
-	go ptyToWS(session, writer, closeDone)
 
 	wsToPTY(session, writer, conn)
 }
@@ -154,28 +203,6 @@ func pollCwd(session *Session, writer *wsWriter, done chan struct{}) {
 		if wd, err := os.Readlink(link); err == nil && wd != session.currentCwd() {
 			session.setCwd(wd)
 			writer.writeJSON(map[string]string{"type": "cwd", "dir": wd})
-		}
-	}
-}
-
-// ptyToWS streams shell output to the client and reports shell exit as an
-// explicit control event instead of silently dropping the connection.
-func ptyToWS(session *Session, writer *wsWriter, closeDone func()) {
-	buf := make([]byte, 65536)
-	for {
-		n, err := session.PTY.Read(buf)
-		if n > 0 {
-			if werr := writer.writeBinary(buf[:n]); werr != nil {
-				closeDone()
-				return
-			}
-		}
-		if err != nil {
-			if !session.isClosed() {
-				writer.writeJSON(map[string]string{"type": "exit", "message": "shell exited"})
-			}
-			closeDone()
-			return
 		}
 	}
 }
@@ -286,11 +313,6 @@ func handleCtrl(session *Session, writer *wsWriter, msg []byte) {
 	default:
 		log.Printf("ignoring unknown control message type %q", ctrl.Type)
 	}
-}
-
-func cleanupSession(sm *SessionManager, session *Session) {
-	session.Terminate(3 * time.Second)
-	sm.Remove(session.ID)
 }
 
 func parseInt(s string) (int, bool) {
