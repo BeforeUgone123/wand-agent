@@ -10,13 +10,13 @@
     "emberline",
     "wand"
   ],
-  "homepage": "https://github.com/beforeugone520/wand-agent#readme",
+  "homepage": "https://github.com/BeforeUgone123/wand-agent#readme",
   "bugs": {
-    "url": "https://github.com/beforeugone520/wand-agent/issues"
+    "url": "https://github.com/BeforeUgone123/wand-agent/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/beforeugone520/wand-agent.git"
+    "url": "git+https://github.com/BeforeUgone123/wand-agent.git"
   },
   "license": "SEE LICENSE IN README.md",
   "bin": {

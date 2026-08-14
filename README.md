@@ -1,6 +1,6 @@
 # wand-agent
 
-> **Hardened fork** (`beforeugone520/wand-agent`) — security & correctness pass
+> **Hardened fork** (`BeforeUgone123/wand-agent`) — security & correctness pass
 > for use as the Emberline (formerly FusionTerm) VM backend (2026-07-03):
 >
 > - WebSocket frame type decides routing: **binary frames always go to the
@@ -30,7 +30,7 @@
 > service for you. `--shell` pins the session shell, and `WAND_AGENT_TOKEN`
 > keeps the auth token out of `ps` output.
 
-WebSocket PTY agent for [Emberline](https://github.com/beforeugone520/Emberline)
+WebSocket PTY agent for [Emberline](https://github.com/BeforeUgone123/Emberline)
 and [wand](https://github.com/ystyle/wand) — HarmonyOS terminal emulators.
 
 Creates a PTY session for each WebSocket connection, forwarding terminal I/O
@@ -45,10 +45,10 @@ between the HarmonyOS app and a shell on the Linux VM.
 
 ```bash
 # npm
-npm install -g github:beforeugone520/wand-agent
+npm install -g github:BeforeUgone123/wand-agent
 
 # pnpm(默认会跳过安装脚本,首次运行时会自动补编译;也可显式批准)
-pnpm add -g github:beforeugone520/wand-agent
+pnpm add -g github:BeforeUgone123/wand-agent
 pnpm approve-builds -g          # 可选:让安装期就完成编译
 ```
 
@@ -97,7 +97,7 @@ mv wand-agent-linux-amd64 wand-agent && chmod +x wand-agent
 ### 方式 C：手动源码构建(需要 Go 1.21+)
 
 ```bash
-git clone https://github.com/beforeugone520/wand-agent.git
+git clone https://github.com/BeforeUgone123/wand-agent.git
 cd wand-agent
 go build -buildvcs=false -o wand-agent .
 sudo install -m 755 wand-agent /usr/local/bin/

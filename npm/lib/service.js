@@ -172,7 +172,7 @@ function renderUnit(binary, opts) {
   const lines = [
     '[Unit]',
     'Description=wand-agent WebSocket PTY for Emberline',
-    'Documentation=https://github.com/beforeugone520/wand-agent',
+    'Documentation=https://github.com/BeforeUgone123/wand-agent',
     'After=network-online.target',
     'Wants=network-online.target',
     '',
